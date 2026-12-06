@@ -2043,6 +2043,7 @@ window.submitCloudObservation = async function(e) {
 
         showToast('✅ Observation saved to Firebase Cloud DB!');
         await loadCloudObservations();
+        fetchData();
     } catch (error) {
         console.error('Error submitting cloud observation:', error);
         showToast('❌ Could not reach Express API server.');

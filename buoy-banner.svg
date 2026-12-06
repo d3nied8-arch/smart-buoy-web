@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 180" width="800" height="180" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="skyWater" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8fd7f7"/>
+      <stop offset="48%" stop-color="#3bb6ea"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <linearGradient id="waveFront" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#0369a1"/>
+    </linearGradient>
+    <linearGradient id="buoyBody" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="50%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="buoyMast" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="50%" stop-color="#64748b"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Ocean background -->
+  <rect width="800" height="180" fill="url(#skyWater)"/>
+
+  <!-- Back wave -->
+  <path d="M0,105 Q140,80 280,105 T560,105 T800,98 L800,180 L0,180 Z" fill="#0ea5e9" opacity="0.45"/>
+
+  <!-- Smart Buoy -->
+  <g transform="translate(400, 92)">
+    <!-- Shadow in water -->
+    <ellipse cx="0" cy="40" rx="52" ry="10" fill="#075985" opacity="0.45"/>
+    <!-- Buoy top cap & mast -->
+    <rect x="-12" y="-70" width="24" height="58" rx="4" fill="url(#buoyMast)"/>
+    <rect x="-16" y="-74" width="32" height="8" rx="3" fill="#1e293b"/>
+    <rect x="-15" y="-42" width="30" height="8" rx="2" fill="#0f172a"/>
+    <!-- Buoy collar -->
+    <rect x="-24" y="-14" width="48" height="12" rx="4" fill="#ea580c"/>
+    <!-- Buoy float base -->
+    <path d="M-38,-2 L38,-2 L46,24 Q0,38 -46,24 Z" fill="url(#buoyBody)"/>
+    <path d="M-46,24 Q0,38 46,24 L42,32 Q0,44 -42,32 Z" fill="#b45309"/>
+  </g>
+
+  <!-- Front wave -->
+  <path d="M0,126 Q180,106 360,126 T720,122 L800,120 L800,180 L0,180 Z" fill="url(#waveFront)" opacity="0.72"/>
+  <path d="M0,144 Q200,130 400,145 T800,140 L800,180 L0,180 Z" fill="#0284c7" opacity="0.55"/>
+
+  <!-- Water highlight sparkle -->
+  <path d="M738,142 L741,150 L749,153 L741,156 L738,164 L735,156 L727,153 L735,150 Z" fill="#bae6fd" opacity="0.75"/>
+</svg>

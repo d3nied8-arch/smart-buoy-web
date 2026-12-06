@@ -110,6 +110,11 @@ app.post('/api/items', async (req, res) => {
 
     try {
         const created = await firebaseDb.createItem(newRecord);
+        await firebaseDb.updateSensorSnapshot({
+            temperature: sanitized.temperature,
+            pH: sanitized.pH,
+            turbidity: sanitized.turbidity
+        });
         return res.status(201).json({
             success: true,
             message: 'Observation log saved to Firebase Realtime Database.',
@@ -156,6 +161,7 @@ const PUBLIC_FILES = new Set([
     '/index.html',
     '/style.css',
     '/script.js',
+    '/buoy-banner.svg',
     '/bg.jpg',
     '/favicon.ico'
 ]);

@@ -112,10 +112,34 @@ async function deleteItem(id) {
     return true;
 }
 
+/**
+ * Updates live /sensor_data in Firebase RTDB when observation metrics are submitted.
+ */
+async function updateSensorSnapshot({ temperature, pH, turbidity }) {
+    const patch = {};
+    if (temperature !== null && temperature !== undefined) patch.temperature = temperature;
+    if (pH !== null && pH !== undefined) patch.pH = pH;
+    if (turbidity !== null && turbidity !== undefined) patch.turbidity = turbidity;
+
+    if (Object.keys(patch).length === 0) {
+        return null;
+    }
+
+    patch.heartbeat = Math.floor(Date.now() / 1000);
+
+    const { baseUrl, authToken } = getConfig();
+    const authQuery = authToken ? `?auth=${encodeURIComponent(authToken)}` : '';
+    return firebaseRequest(`${baseUrl}/sensor_data.json${authQuery}`, {
+        method: 'PATCH',
+        body: JSON.stringify(patch)
+    });
+}
+
 module.exports = {
     getAllItems,
     getItemById,
     createItem,
     deleteItem,
+    updateSensorSnapshot,
     getConfig
 };
