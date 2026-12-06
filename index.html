@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>Smart Buoy</title>
+    
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- ============================================================
+    LOADING OVERLAY (shown until ESP32 state is confirmed)
+    ============================================================ -->
+    <div id="loadingOverlay" class="loading-overlay">
+        <div class="loading-box">
+            <div class="loading-spinner"></div>
+            <div class="loading-title">Connecting to Main Device...</div>
+            <div class="loading-subtitle">Checking sensor status</div>
+        </div>
+    </div>
+
+    <!-- ===== TOAST ===== -->
+    <div id="toast" class="toast"></div>
+
+    <!-- ============================================================
+    STATUS POPUP MODAL
+    ============================================================ -->
+    <div id="statusModal" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-icon" id="modalIcon">⏳</div>
+            <div class="modal-title" id="modalTitle">Account Status</div>
+            <div class="modal-message" id="modalMessage">Your account is pending admin approval.</div>
+            <div id="modalButtonContainer"></div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+    SETTINGS MODAL
+    ============================================================ -->
+    <div id="settingsModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>⚙️ Settings</h2>
+                <button class="modal-close" onclick="closeSettingsModal()">✕</button>
+            </div>
+
+            <!-- Change Display Name -->
+            <div class="settings-group">
+                <div class="settings-group-title">
+                    <span class="group-icon">👤</span> Display Name
+                </div>
+                <div class="settings-row">
+                    <input type="text" id="newDisplayName" placeholder="New display name" value="">
+                    <button class="btn-save" onclick="updateDisplayName()">Update Name</button>
+                </div>
+            </div>
+
+            <div class="settings-divider"></div>
+
+            <!-- Change Password -->
+            <div class="settings-group">
+                <div class="settings-group-title">
+                    <span class="group-icon">🔒</span> Change Password
+                </div>
+                <div class="settings-row">
+                    <div class="password-wrapper" style="flex: 1;">
+                        <input type="password" id="currentPassword" placeholder="Current password">
+                        <button type="button" class="password-toggle" onclick="togglePassword('currentPassword', this)">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="settings-row">
+                    <div class="password-wrapper" style="flex: 1;">
+                        <input type="password" id="newPassword" placeholder="New password">
+                        <button type="button" class="password-toggle" onclick="togglePassword('newPassword', this)">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="password-wrapper" style="flex: 1;">
+                        <input type="password" id="confirmNewPassword" placeholder="Confirm new password">
+                        <button type="button" class="password-toggle" onclick="togglePassword('confirmNewPassword', this)">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <div style="font-size: 11px; color: #8a94a6; margin: 4px 0 8px; line-height: 1.4;">
+                    Must contain more than 8 characters with uppercase, number & special character
+                </div>
+                <div class="settings-row">
+                    <button class="btn-save password" onclick="changePassword()">Change Password</button>
+                </div>
+            </div>
+
+
+
+            <!-- ===== DASHBOARD REFRESH RATE (Admin Only) ===== -->
+            <div id="refreshIntervalGroup" style="display: none;">
+                <div class="settings-divider"></div>
+                <div class="settings-group">
+                    <div class="settings-group-title">
+                        <span class="group-icon">⏱️</span> Sensors Refresh Rate
+                    </div>
+
+                    <div class="settings-row" style="flex-direction: column; align-items: stretch;">
+                        <select id="refreshIntervalSelect"
+                                style="width: 100%; padding: 10px 14px; border: 2px solid #eef1f4;
+                                       border-radius: 10px; font-size: 14px; outline: none;
+                                       background: #f8f9fb; cursor: pointer;">
+                            <option value="10000">10 seconds</option>
+                            <option value="60000">1 minute</option>
+                            <option value="300000">5 minutes</option>
+                            <option value="600000">10 minutes</option>
+                            <option value="900000">15 minutes</option>
+                        </select>
+                    </div>
+
+                    <div class="settings-row">
+                        <button class="btn-save" onclick="saveRefreshInterval()" style="width: 100%;">
+                            💾 Save Refresh Rate
+                        </button>
+                    </div>
+
+                    <div style="font-size: 11px; color: #8a94a6; margin-top: 8px; line-height: 1.4; text-align: center;">
+                        Applies to all users on all devices.
+                    </div>
+                </div>
+            </div>
+
+                        <!-- ===== MANAGE USERS BUTTON (Admin Only) ===== -->
+            <div id="manageUsersGroup" style="display: none;">
+                <div class="settings-divider"></div>
+                <div class="settings-group">
+                    <button class="admin-link-btn unified-btn" onclick="openManageUsersModal()" style="width: 100%; font-size: 14px; padding: 12px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                        👥 Open User Management
+                    </button>
+                </div>
+            </div>
+
+            <!-- ===== ADMIN LINKS ===== -->
+            <div id="adminLinksGroup" style="display: none;">
+                <div class="settings-divider"></div>
+                <div class="settings-group">
+                    <div class="settings-group-title">
+                        <span class="group-icon">🔗</span> Admin Console
+                    </div>
+                    <div class="admin-links-row">
+                        <a id="ownerDatabaseLink" href="https://console.firebase.google.com/project/smart-buoy-e1c99/database/smart-buoy-e1c99-default-rtdb/data" target="_blank" rel="noopener noreferrer" class="admin-link-btn">
+                            📊 Database
+                        </a>
+                        <a href="https://docs.google.com/spreadsheets/d/1RmvhiLy7o1on9-8_btWPFyk7sH5_v1EjvyHS1NHAwTw/edit?gid=1675487895#gid=1675487895" target="_blank" rel="noopener noreferrer" class="admin-link-btn" style="background: #0F9D58;">
+                            📊 Google Sheets
+                        </a>
+                        <a id="ownerUsersLink" href="https://console.firebase.google.com/project/smart-buoy-e1c99/authentication/users" target="_blank" rel="noopener noreferrer" class="admin-link-btn">
+                            👤 Users
+                        </a>
+                        <button class="admin-link-btn add-admin" onclick="promptAddAdmin()">
+                            ➕ Add Admin
+                        </button>
+                        <button id="transferOwnerBtn" class="admin-link-btn transfer-owner" onclick="promptTransferOwner()">
+                            🔁 Transfer Ownership
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="settings-divider"></div>
+            <!-- Deactivate Account -->
+            <div class="settings-group">
+                <div class="settings-row">
+                    <button class="btn-deactivate-account" onclick="deactivateAccount()">
+                        🗑️ Deactivate My Account
+                    </button>
+                </div>
+                <div style="font-size: 11px; color: #8a94a6; margin-top: 8px; line-height: 1.4; text-align: center;">
+                    This will permanently delete your account and data.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+    FORGOT PASSWORD MODAL
+    ============================================================ -->
+    <div id="forgotPasswordModal" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-icon">🔑</div>
+            <div class="modal-title">Reset Password</div>
+            <div class="modal-message">
+                Enter your email address and we'll send you a reset link.
+            </div>
+            <div style="margin: 16px 0;">
+                <input type="email" id="forgotEmail" placeholder="you@example.com"
+                       style="width: 100%; padding: 12px 14px; border: 2px solid #eef1f4;
+                              border-radius: 12px; font-size: 14px; outline: none;
+                              background: #f8f9fb; box-sizing: border-box;">
+            </div>
+            <div class="btn-container">
+                <button class="modal-btn" onclick="sendPasswordReset()">Send Reset Link</button>
+                <button class="modal-btn" style="background:#8a94a6;" onclick="closeForgotPasswordModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+    LOGOUT CONFIRMATION MODAL
+    ============================================================ -->
+    <div id="logoutConfirmModal" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-icon">👋</div>
+            <div class="modal-title">Log Out?</div>
+            <div class="modal-message">Are you sure you want to log out?</div>
+            <div class="btn-container">
+                <button class="modal-btn danger" onclick="confirmLogout()">Yes, Log Out</button>
+                <button class="modal-btn" style="background:#8a94a6;" onclick="closeLogoutConfirm()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+    HISTORY MODAL - Using localStorage
+    ============================================================ -->
+    <div id="historyModal" class="modal-overlay history-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📊 Last 20 Readings</h2>
+                <button class="modal-close" onclick="closeHistoryModal()">✕</button>
+            </div>
+
+            <!-- History Summary -->
+            <div class="history-summary">
+                <span>📋 Records</span>
+                <span class="count" id="recordCount">Loading...</span>
+                <div style="display: flex; gap: 8px;">
+                    <button class="history-refresh-btn" onclick="loadHistory()">🔄 Refresh</button>
+                    <button class="history-clear-btn" onclick="clearHistory()">🗑️ Clear</button>
+                </div>
+            </div>
+
+            <!-- History List -->
+            <div id="historyContainer" class="history-list">
+                <div class="loading-history">
+                    <span class="spinner"></span> Loading latest readings...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+    AUTH CONTAINER
+    ============================================================ -->
+    <div id="authContainer" class="auth-container">
+        <div class="logo" id="authLogo">
+            <span class="logo-icon">🌊</span>
+            <h1 id="authTitle">Smart Buoy</h1>
+            <div class="auth-subtitle">An IoT-Based Smart Buoy for Algae Bloom Detection and Aeration in Fish Cage in Talisay, Batangas</div>
+        </div>
+
+        <div class="auth-tabs">
+            <button class="active" onclick="switchTab('login')">Sign In</button>
+            <button onclick="switchTab('register')">Register</button>
+        </div>
+
+        <div id="authMessage" class="auth-message"></div>
+
+        <!-- ===== LOGIN FORM ===== -->
+        <div id="loginForm" class="auth-form active">
+            <form onsubmit="return handleLogin(event)">
+                <div class="form-group">
+                    <label>Email Address</label>
+                    <input type="email" id="loginEmail" placeholder="you@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <div class="password-wrapper">
+                        <input type="password" id="loginPassword" placeholder="Enter your password" required>
+                        <button type="button" class="password-toggle" onclick="togglePassword('loginPassword', this)">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="btn-primary" id="loginBtn">Sign In</button>
+            </form>
+            <div style="text-align: center; margin-top: 12px;">
+                <a href="#" onclick="openForgotPasswordModal(); return false;"
+                   style="color: #58cced; font-size: 13px; font-weight: 600; text-decoration: none;">
+                    Forgot password?
+                </a>
+            </div>
+            <div class="auth-footer">
+                Don't have an account? <a href="#" onclick="switchTab('register')">Register</a>
+            </div>
+        </div>
+
+        <!-- ===== REGISTER FORM ===== -->
+        <div id="registerForm" class="auth-form">
+            <form onsubmit="return handleRegister(event)">
+                <div class="form-group">
+                    <label>Full Name</label>
+                    <input type="text" id="registerName" placeholder="Juan Dela Cruz" required>
+                </div>
+                <div class="form-group">
+                    <label>Email Address</label>
+                    <input type="email" id="registerEmail" placeholder="you@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <div class="password-wrapper">
+                        <input type="password" id="registerPassword" placeholder="Example_123" minlength="8" required>
+                        <button type="button" class="password-toggle" onclick="togglePassword('registerPassword', this)">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <div style="font-size: 11px; color: #8a94a6; margin-top: 6px; line-height: 1.4;">
+                        Must contain more than 8 characters with uppercase, number and special character
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Confirm Password</label>
+                    <div class="password-wrapper">
+                        <input type="password" id="registerConfirm" placeholder="Confirm your password" required>
+                        <button type="button" class="password-toggle" onclick="togglePassword('registerConfirm', this)">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="btn-primary" id="registerBtn">Create Account</button>
+            </form>
+            <div class="auth-divider">or</div>
+            <div class="auth-footer">
+                Already have an account? <a href="#" onclick="switchTab('login')">Sign In</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+    MAIN DASHBOARD
+    ============================================================ -->
+    <div id="mainDashboard" class="container">
+        <!-- ===== HEADER ===== -->
+        <div class="header">
+            <div class="header-left">
+                <div class="avatar" id="userAvatar">👤</div>
+                <div class="user-info">
+                    <span class="display-name" id="displayName">User</span>
+                </div>
+            </div>
+            <div class="header-right">
+                <button class="settings-btn-header" onclick="openSettingsModal()" title="Settings">⚙️</button>
+                <button class="logout-btn" onclick="openLogoutConfirm()">Logout</button>
+                <div class="status-badge" id="statusBadge">
+                    <span class="dot" id="statusDot"></span>
+                    <span id="statusText">LIVE</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== DASHBOARD HEADER ===== -->
+        <div class="dashboard-header">
+            <h2>Sensor Analytics &amp; History</h2>
+            <p>Real-time monitoring data</p>
+        </div>
+
+        <div class="photo-card">
+            <img src="bg.jpg" alt="Sensor Photo" onerror="this.style.display='none'; this.parentElement.style.background='#eef1f4'; this.parentElement.innerHTML='<div style=\'display:flex;align-items:center;justify-content:center;padding:40px 0;font-size:48px;color:#b0b8c4;\'>🖼️</div>'">
+        </div>
+
+        <div id="data" class="sensor-grid">
+            <div class="loading">
+                <span class="spinner"></span> Loading...
+            </div>
+        </div>
+
+        <button class="history-btn" onclick="openHistoryModal()">
+            View Sensor History <span class="arrow">→</span>
+        </button>
+
+        <!-- ===== CLOUD OBSERVATION LOGS (Express API + Firebase RTDB) ===== -->
+        <div class="cloud-logs-section">
+            <div class="cloud-logs-header">
+                <div>
+                    <h3>📝 Cloud Observation Logs</h3>
+                    <p>Persisted via <code>/api/items</code> to Firebase</p>
+                </div>
+                <button type="button" class="cloud-refresh-btn" onclick="loadCloudObservations()" title="Refresh logs">
+                    🔄 Refresh
+                </button>
+            </div>
+
+            <form id="cloudObservationForm" class="cloud-obs-form" onsubmit="return submitCloudObservation(event)">
+                <input type="text" id="obsTitle" placeholder="Observation title (e.g., Cage A Morning Check)" required maxlength="120">
+
+                <div class="cloud-metrics-header">
+                    <span>Water Metrics (optional)</span>
+                    <button type="button" class="cloud-autofill-btn" onclick="fillLiveSensorSnapshot()">
+                        📡 Use Live Buoy Data
+                    </button>
+                </div>
+
+                <div class="cloud-metrics-grid">
+                    <input type="number" id="obsTemp" placeholder="Temp °C" step="0.1" min="-10" max="60">
+                    <input type="number" id="obsPh" placeholder="pH" step="0.01" min="0" max="14">
+                    <input type="number" id="obsTurbidity" placeholder="NTU" step="0.1" min="0" max="1000">
+                </div>
+
+                <textarea id="obsNotes" rows="2" placeholder="Field notes or algae observations..." required maxlength="500"></textarea>
+
+                <button type="submit" class="cloud-submit-btn" id="obsSubmitBtn">
+                    ☁️ Save Observation to Cloud DB
+                </button>
+            </form>
+
+            <div id="cloudLogsList" class="cloud-logs-list">
+                <div class="cloud-logs-empty">Loading saved observations...</div>
+            </div>
+        </div>
+
+        <div class="last-update" id="lastUpdate">
+            <span class="live">●</span> Last update: --
+        </div>
+    </div>
+
+
+    <!-- ============================================================
+    MANAGE USERS MODAL
+    ============================================================ -->
+    <div id="manageUsersModal" class="modal-overlay">
+        <div class="modal-content" style="max-width: 600px;">
+            <div class="modal-header">
+                <h2>👥 Manage Users</h2>
+                <button class="modal-close" onclick="closeManageUsersModal()">×</button>
+            </div>
+            
+            <div class="settings-group">
+                <div class="settings-group-title" style="display: flex; align-items: center; margin-bottom: 12px;">
+                    <span style="font-size: 12px; cursor: help; color: #8a94a6;" title="Owners can do everything. Admins can manage users. Approved users can view dashboard.">ℹ️ Hover for Roles Info</span>
+                    <span style="font-size: 12px; font-weight: 600; color: #58cced; margin-left: auto;" id="userCountBadge">0 users</span>
+                </div>
+                
+                <input type="text" id="userSearchInput" placeholder="Search by name or email..." style="width: 100%; padding: 10px 14px; margin-bottom: 16px; border-radius: 8px; border: 1px solid #eef1f4; font-size: 14px; outline: none; background: #f8f9fb;" onkeyup="if(typeof filterUsers === 'function') filterUsers()">
+                
+                <div id="settingsUserListContainer" style="max-height: 400px; overflow-y: auto; padding-right: 5px;">
+                    <div class="settings-user-loading">
+                        <span class="spinner-small"></span> Loading users...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
