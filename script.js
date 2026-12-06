@@ -2,12 +2,14 @@
         // 🔥 FIREBASE CONFIGURATION
         // ============================================================
         const firebaseConfig = {
-             apiKey: "AIzaSyD4TRY3OBJ6dAzd-XZaZDAGDAWoSHYpQnU",
-			 authDomain: "smart-buoy-e1c99.firebaseapp.com",
-			 projectId: "smart-buoy-e1c99",
-			 storageBucket: "smart-buoy-e1c99.firebasestorage.app",
-			 messagingSenderId: "12016452470",
-			 appId: "1:12016452470:web:58dfd41a3434d8af2f3057"
+            apiKey: "AIzaSyBFWPNI-iPopdLk_5wVfm9W30bJE_wlV04",
+            authDomain: "smart-buoy-cloud.firebaseapp.com",
+            databaseURL: "https://smart-buoy-cloud-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "smart-buoy-cloud",
+            storageBucket: "smart-buoy-cloud.firebasestorage.app",
+            messagingSenderId: "910764547959",
+            appId: "1:910764547959:web:e47b150aca93c7f7f54b72",
+            measurementId: "G-96K31GW6EM"
         };
 
         firebase.initializeApp(firebaseConfig);
@@ -1038,11 +1040,15 @@
 
                 await user.updateProfile({ displayName: name });
 
+                const existingUsersSnap = await database.ref('users').once('value');
+                const isFirstUser = !existingUsersSnap.exists();
+
                 await database.ref('users/' + user.uid).set({
                     email: user.email,
                     name: name,
-                    approved: false,
-                    status: 'pending',
+                    approved: isFirstUser,
+                    status: isFirstUser ? 'approved' : 'pending',
+                    ...(isFirstUser ? { role: 'owner' } : {}),
                     emailVerified: false,
                     registeredAt: firebase.database.ServerValue.TIMESTAMP
                 });
@@ -1054,10 +1060,11 @@
                 registerBtn.disabled = false;
                 registerBtn.textContent = 'Create Account';
 
-                showStatusPopup('pending',
-                    `✅ Registration successful!\n\n We've sent a verification email to ${email}.\n\n📌 Please check your inbox (and spam folder) and click the verification link.\n\n⏳ Your account will be pending approval until you verify your email.`,
-                    'email_verification'
-                );
+                const pendingMsg = isFirstUser
+                    ? `✅ Registration successful! As the first user, your account has Owner access.\n\n📧 We've sent a verification email to ${email}.\n\n📌 Click the link in your inbox (or spam folder), then sign in.`
+                    : `✅ Registration successful!\n\n We've sent a verification email to ${email}.\n\n📌 Please check your inbox (and spam folder) and click the verification link.\n\n⏳ Your account will be pending approval until you verify your email.`;
+
+                showStatusPopup('pending', pendingMsg, 'email_verification');
 
                 registerName.value = '';
                 registerEmail.value = '';
@@ -1384,7 +1391,7 @@
         let countdownTickerId = null;
 
         function getFirebaseUrl() {
-            return `https://smart-buoy-e1c99-default-rtdb.firebaseio.com/sensor_data.json?auth=AIzaSyD4TRY3OBJ6dAzd-XZaZDAGDAWoSHYpQnU`;
+            return `https://smart-buoy-cloud-default-rtdb.asia-southeast1.firebasedatabase.app/sensor_data.json`;
         }
 
         function startCountdownTicker() {
@@ -1551,6 +1558,7 @@
         function renderData(data) {
             if (!data || typeof data !== 'object') {
                 container.innerHTML = `<div style="text-align:center;color:#b0b8c4;padding:20px 0;font-size:13px;">⚠️ No data available</div>`;
+                hideLoadingOverlay();
                 return;
             }
 
